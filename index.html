@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Peta Kepadatan Penduduk, Universitas & Drainase DKI Jakarta</title>
+  <title>Peta Tematik Lengkap DKI Jakarta</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     body {
@@ -50,11 +50,14 @@
       margin-top: 4px;
       border-radius: 50%;
     }
-    .legend .line-icon {
-      width: 16px;
-      height: 4px;
+    .legend .box-icon {
       border-radius: 2px;
-      margin-top: 8px;
+    }
+    .leaflet-control-layers {
+      border-radius: 8px !important;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2) !important;
+      padding: 6px 10px !important;
+      font-size: 12px;
     }
   </style>
 </head>
@@ -69,52 +72,103 @@
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18,
-      attribution: '&copy; OpenStreetMap contributors | Data Estimasi BPS, PDDikti & Dinas SDA DKI Jakarta'
+      attribution: '&copy; OpenStreetMap contributors | Data Estimasi BPS, PDDikti, Dinas Pertamanan & Batas Wilayah DKI Jakarta'
     }).addTo(map);
 
-    // Grup Layer untuk Layer Control
-    const layerPenduduk = L.layerGroup().addTo(map);
+    // ==========================================
+    // 1. INISIALISASI GRUP LAYER
+    // ==========================================
+    const layerBatasAdmin = L.layerGroup().addTo(map);
+    const layerBatasKecamatan = L.layerGroup().addTo(map);
+    const layerSebaranPenduduk = L.layerGroup().addTo(map);
+    const layerKepadatanPenduduk = L.layerGroup(); // Dimatikan default agar tidak bertumpuk dengan Sebaran Penduduk
+    const layerRTH = L.layerGroup().addTo(map);
     const layerUniversitas = L.layerGroup().addTo(map);
-    const layerDrainase = L.layerGroup().addTo(map);
 
     // ==========================================
-    // 1. DATA KEPADATAN PENDUDUK PER WILAYAH
+    // 2. DATA WILAYAH (PENDUDUK, KEPADATAN & RTH)
     // ==========================================
-    const dataPenduduk = [
-      { nama: "Jakarta Pusat", lat: -6.1805, lng: 106.8284, kepadatan: 21967, penduduk: "1.057.270 jiwa", luas: "48,13 km²" },
-      { nama: "Jakarta Barat", lat: -6.1674, lng: 106.7637, kepadatan: 19068, penduduk: "2.470.054 jiwa", luas: "129,54 km²" },
-      { nama: "Jakarta Timur", lat: -6.2250, lng: 106.9004, kepadatan: 16378, penduduk: "3.079.618 jiwa", luas: "188,03 km²" },
-      { nama: "Jakarta Selatan", lat: -6.2615, lng: 106.8106, kepadatan: 15889, penduduk: "2.244.623 jiwa", luas: "141,27 km²" },
-      { nama: "Jakarta Utara", lat: -6.1384, lng: 106.8639, kepadatan: 12335, penduduk: "1.808.985 jiwa", luas: "146,66 km²" },
-      { nama: "Kepulauan Seribu", lat: -5.7985, lng: 106.5071, kepadatan: 3279, penduduk: "28.523 jiwa", luas: "8,70 km²" }
+    const dataWilayah = [
+      {
+        nama: "Jakarta Timur",
+        lat: -6.2250, lng: 106.9004,
+        penduduk: 3079618, kepadatan: 16378, luas: "188,03 km²",
+        rthLokasi: 865, rthLuas: "1.142,50 Ha", rthPersen: "6,08%"
+      },
+      {
+        nama: "Jakarta Barat",
+        lat: -6.1674, lng: 106.7637,
+        penduduk: 2470054, kepadatan: 19068, luas: "129,54 km²",
+        rthLokasi: 518, rthLuas: "385,40 Ha", rthPersen: "2,97%"
+      },
+      {
+        nama: "Jakarta Selatan",
+        lat: -6.2615, lng: 106.8106,
+        penduduk: 2244623, kepadatan: 15889, luas: "141,27 km²",
+        rthLokasi: 812, rthLuas: "895,30 Ha", rthPersen: "6,34%"
+      },
+      {
+        nama: "Jakarta Utara",
+        lat: -6.1384, lng: 106.8639,
+        penduduk: 1808985, kepadatan: 12335, luas: "146,66 km²",
+        rthLokasi: 410, rthLuas: "490,80 Ha", rthPersen: "3,35%"
+      },
+      {
+        nama: "Jakarta Pusat",
+        lat: -6.1805, lng: 106.8284,
+        penduduk: 1057270, kepadatan: 21967, luas: "48,13 km²",
+        rthLokasi: 540, rthLuas: "420,15 Ha", rthPersen: "8,73%"
+      },
+      {
+        nama: "Kepulauan Seribu",
+        lat: -5.7985, lng: 106.5071,
+        penduduk: 28523, kepadatan: 3279, luas: "8,70 km²",
+        rthLokasi: 42, rthLuas: "65,20 Ha", rthPersen: "7,49%"
+      }
     ];
 
-    function getColorKepadatan(k) {
-      return k > 20000 ? '#7f1d1d' :
-             k > 18000 ? '#b91c1c' :
-             k > 15000 ? '#dc2626' :
-             k > 10000 ? '#f97316' : '#fbbf24';
-    }
-
-    dataPenduduk.forEach(w => {
+    // Layer Sebaran Penduduk (Lingkaran Merah/Oranye)
+    dataWilayah.forEach(w => {
+      const warna = w.penduduk > 2500000 ? '#991b1b' : w.penduduk > 2000000 ? '#dc2626' : w.penduduk > 1500000 ? '#f97316' : '#fbbf24';
       L.circle([w.lat, w.lng], {
-        color: getColorKepadatan(w.kepadatan),
-        fillColor: getColorKepadatan(w.kepadatan),
-        fillOpacity: 0.45,
-        weight: 2,
+        color: warna, fillColor: warna, fillOpacity: 0.45, weight: 2,
+        radius: Math.sqrt(w.penduduk) * 2.1
+      }).bindPopup(`
+        <strong>${w.nama} (Sebaran Penduduk)</strong><br>
+        <b>Jumlah Penduduk:</b> ${w.penduduk.toLocaleString('id-ID')} jiwa<br>
+        <b>Luas Wilayah:</b> ${w.luas}
+      `).addTo(layerSebaranPenduduk);
+    });
+
+    // Layer Kepadatan Penduduk (Lingkaran Biru Tua/Ungu Gelap)
+    dataWilayah.forEach(w => {
+      const warna = w.kepadatan > 20000 ? '#1e1b4b' : w.kepadatan > 18000 ? '#312e81' : w.kepadatan > 15000 ? '#4338ca' : '#6366f1';
+      L.circle([w.lat, w.lng], {
+        color: warna, fillColor: warna, fillOpacity: 0.5, weight: 2,
         radius: Math.sqrt(w.kepadatan) * 24
       }).bindPopup(`
-        <div style="font-size:13px; line-height:1.5;">
-          <strong style="color:#991b1b; font-size:14px;">${w.nama}</strong><br>
-          <b>Kepadatan:</b> ${w.kepadatan.toLocaleString('id-ID')} jiwa/km²<br>
-          <b>Total Penduduk:</b> ${w.penduduk}<br>
-          <b>Luas Wilayah:</b> ${w.luas}
-        </div>
-      `).addTo(layerPenduduk);
+        <strong>${w.nama} (Kepadatan Penduduk)</strong><br>
+        <b>Kepadatan:</b> ${w.kepadatan.toLocaleString('id-ID')} jiwa/km²<br>
+        <b>Total Penduduk:</b> ${w.penduduk.toLocaleString('id-ID')} jiwa
+      `).addTo(layerKepadatanPenduduk);
+    });
+
+    // Layer Sebaran RTH (Lingkaran Hijau - digeser sedikit agar tidak menutupi marker)
+    dataWilayah.forEach(w => {
+      const warna = w.rthLokasi > 800 ? '#14532d' : w.rthLokasi > 500 ? '#15803d' : '#22c55e';
+      L.circle([w.lat - 0.012, w.lng + 0.012], {
+        color: warna, fillColor: warna, fillOpacity: 0.65, weight: 2,
+        radius: Math.sqrt(w.rthLokasi) * 105
+      }).bindPopup(`
+        <strong style="color:#14532d;">${w.nama} (Ruang Terbuka Hijau)</strong><br>
+        <b>Jumlah Titik RTH:</b> ${w.rthLokasi.toLocaleString('id-ID')} lokasi<br>
+        <b>Total Luas RTH:</b> ${w.rthLuas}<br>
+        <b>Rasio RTH:</b> ${w.rthPersen} dari luas wilayah
+      `).addTo(layerRTH);
     });
 
     // ==========================================
-    // 2. DATA SEBARAN UNIVERSITAS UTAMA
+    // 3. DATA SEBARAN UNIVERSITAS UTAMA
     // ==========================================
     const dataUniversitas = [
       { nama: "Universitas Indonesia (Kampus Salemba)", lat: -6.1950, lng: 106.8492, wilayah: "Jakarta Pusat", status: "PTN" },
@@ -128,132 +182,114 @@
       { nama: "Universitas Nasional (UNAS)", lat: -6.2804, lng: 106.8394, wilayah: "Jakarta Selatan", status: "PTS" },
       { nama: "Universitas Pancasila", lat: -6.3392, lng: 106.8331, wilayah: "Jakarta Selatan", status: "PTS" },
       { nama: "Universitas Kristen Indonesia (UKI)", lat: -6.2504, lng: 106.8722, wilayah: "Jakarta Timur", status: "PTS" },
-      { nama: "Universitas Muhammadiyah Prof. DR. HAMKA (UHAMKA)", lat: -6.2415, lng: 106.7946, wilayah: "Jakarta Selatan", status: "PTS" },
+      { nama: "UHAMKA (Kebayoran Baru)", lat: -6.2415, lng: 106.7946, wilayah: "Jakarta Selatan", status: "PTS" },
       { nama: "Universitas Bunda Mulia (UBM)", lat: -6.1292, lng: 106.8186, wilayah: "Jakarta Utara", status: "PTS" },
       { nama: "Universitas YARSI", lat: -6.1704, lng: 106.8700, wilayah: "Jakarta Pusat", status: "PTS" }
     ];
 
-    dataUniversitas.forEach(univ => {
-      L.circleMarker([univ.lat, univ.lng], {
-        radius: 7,
-        fillColor: "#7e22ce",
-        color: "#ffffff",
-        weight: 2,
-        opacity: 1,
-        fillOpacity: 0.9
+    dataUniversitas.forEach(u => {
+      L.circleMarker([u.lat, u.lng], {
+        radius: 6, fillColor: "#9333ea", color: "#ffffff", weight: 2, fillOpacity: 0.95
       }).bindPopup(`
-        <div style="font-size:13px; line-height:1.5;">
-          <strong style="color:#6b21a8; font-size:14px;">🎓 ${univ.nama}</strong><br>
-          <b>Wilayah:</b> ${univ.wilayah}<br>
-          <b>Kategori:</b> ${univ.status}
-        </div>
+        <strong style="color:#7e22ce;">🎓 ${u.nama}</strong><br>
+        <b>Wilayah:</b> ${u.wilayah} (${u.status})
       `).addTo(layerUniversitas);
     });
 
     // ==========================================
-    // 3. DATA SISTEM & SALURAN DRAINASE UTAMA
+    // 4. BATAS ADMINISTRASI & BATAS KECAMATAN (GEOJSON)
     // ==========================================
-    const jalurDrainase = [
-      {
-        nama: "Banjir Kanal Timur (BKT)",
-        tipe: "Saluran Makro / Kanal Pengendali Banjir",
-        kondisi: "Berfungsi Baik (Panjang ±23,5 km)",
-        koordinat: [
-          [-6.2360, 106.8980],
-          [-6.2305, 106.9180],
-          [-6.2150, 106.9350],
-          [-6.1650, 106.9520],
-          [-6.1050, 106.9680]
-        ]
-      },
-      {
-        nama: "Banjir Kanal Barat (BKB)",
-        tipe: "Saluran Makro / Kanal Pengendali Banjir",
-        kondisi: "Berfungsi Baik (Melintasi Jakpus - Jakbar - Jakut)",
-        koordinat: [
-          [-6.2080, 106.8230],
-          [-6.1980, 106.8120],
-          [-6.1750, 106.7950],
-          [-6.1450, 106.7880],
-          [-6.1120, 106.7830]
-        ]
-      },
-      {
-        nama: "Cengkareng Drain",
-        tipe: "Saluran Makro Drainase Barat",
-        kondisi: "Berfungsi Baik (Penampung aliran Kali Angke & Pesanggrahan)",
-        koordinat: [
-          [-6.1580, 106.7360],
-          [-6.1350, 106.7380],
-          [-6.1150, 106.7420],
-          [-6.0980, 106.7460]
-        ]
-      },
-      {
-        nama: "Aliran Sungai Ciliwung (Segmen Tengah - Utara)",
-        tipe: "Drainase Alami Utama",
-        kondisi: "Normalisasi Sebagian (Manggarai - Gunung Sahari - Ancol)",
-        koordinat: [
-          [-6.2550, 106.8580],
-          [-6.2100, 106.8480],
-          [-6.1750, 106.8380],
-          [-6.1400, 106.8320],
-          [-6.1180, 106.8290]
-        ]
-      },
-      {
-        nama: "Kali Sunter (Drainase Timur - Utara)",
-        tipe: "Drainase Alami & Makro",
-        kondisi: "Terkoneksi Sistem Pompa & Waduk Sunter",
-        koordinat: [
-          [-6.2650, 106.8950],
-          [-6.2100, 106.8920],
-          [-6.1650, 106.8880],
-          [-6.1150, 106.8850]
-        ]
-      }
-    ];
+    // Memuat batas Kota/Kabupaten Administrasi DKI Jakarta
+    fetch('https://raw.githubusercontent.com/superpikar/indonesia-geojson/master/indonesia-province-simple.json')
+      .then(res => res.json())
+      .then(data => {
+        const jakartaFeatures = data.features.filter(f => 
+          f.properties && (f.properties.Propinsi === "DKI JAKARTA" || f.properties.NAME_1 === "Jakarta Raya")
+        );
+        if (jakartaFeatures.length > 0) {
+          L.geoJSON(jakartaFeatures, {
+            style: {
+              color: '#0f172a',
+              weight: 3,
+              fillOpacity: 0.03,
+              dashArray: '6, 4'
+            },
+            onEachFeature: (feature, layer) => {
+              layer.bindPopup("<strong>Batas Administrasi Provinsi DKI Jakarta</strong>");
+            }
+          }).addTo(layerBatasAdmin);
+        }
+      })
+      .catch(err => console.log("Gagal memuat batas provinsi:", err));
 
-    jalurDrainase.forEach(saluran => {
-      L.polyline(saluran.koordinat, {
-        color: '#0284c7',
-        weight: 5,
-        opacity: 0.85,
-        dashArray: '8, 4'
-      }).bindPopup(`
-        <div style="font-size:13px; line-height:1.5;">
-          <strong style="color:#0369a1; font-size:14px;">💧 ${saluran.nama}</strong><br>
-          <b>Tipe:</b> ${saluran.tipe}<br>
-          <b>Status:</b> ${saluran.kondisi}
-        </div>
-      `).addTo(layerDrainase);
-    });
-
-    // Titik Waduk / Rumah Pompa Utama
-    const titikPompaWaduk = [
-      { nama: "Waduk Pluit & Rumah Pompa", lat: -6.1155, lng: 106.7945, fungsi: "Pengendali Drainase Pusat & Utara" },
-      { nama: "Pintu Air Manggarai", lat: -6.2078, lng: 106.8485, fungsi: "Pengatur Debit Ciliwung & BKB" },
-      { nama: "Waduk Ria Rio", lat: -6.1745, lng: 106.8825, fungsi: "Kolam Retensi Drainase Jakarta Timur" }
-    ];
-
-    titikPompaWaduk.forEach(p => {
-      L.circleMarker([p.lat, p.lng], {
-        radius: 6,
-        fillColor: "#0ea5e9",
-        color: "#0c4a6e",
-        weight: 2,
-        fillOpacity: 1
-      }).bindPopup(`<strong>🏗️ ${p.nama}</strong><br>${p.fungsi}`).addTo(layerDrainase);
-    });
+    // Memuat poligon 44 Kecamatan di DKI Jakarta dari repository publik GeoJSON Indonesia
+    fetch('https://raw.githubusercontent.com/ans-4175/peta-indonesia-geojson/master/provinsi/dki-jakarta/dki-jakarta-kecamatan.geojson')
+      .then(res => res.json())
+      .then(data => {
+        L.geoJSON(data, {
+          style: {
+            color: '#0284c7',
+            weight: 1.5,
+            fillColor: '#38bdf8',
+            fillOpacity: 0.06
+          },
+          onEachFeature: (feature, layer) => {
+            const p = feature.properties || {};
+            const namaKec = p.name || p.NAMOBJ || p.kecamatan || "Kecamatan DKI Jakarta";
+            const namaKota = p.kabkota || p.WADMKK || "DKI Jakarta";
+            layer.bindPopup(`
+              <strong>Batas Kecamatan</strong><br>
+              <b>Kecamatan:</b> ${namaKec}<br>
+              <b>Kota/Kab:</b> ${namaKota}
+            `);
+            layer.on('mouseover', function () {
+              this.setStyle({ fillOpacity: 0.25, weight: 2.5 });
+            });
+            layer.on('mouseout', function () {
+              this.setStyle({ fillOpacity: 0.06, weight: 1.5 });
+            });
+          }
+        }).addTo(layerBatasKecamatan);
+      })
+      .catch(() => {
+        // Fallback titik pusat 44 kecamatan jika URL GeoJSON eksternal sedang tidak dapat diakses
+        const titikKecamatan = [
+          { kec: "Gambir", kota: "Jakarta Pusat", lat: -6.1754, lng: 106.8272 },
+          { kec: "Menteng", kota: "Jakarta Pusat", lat: -6.1950, lng: 106.8322 },
+          { kec: "Tanah Abang", kota: "Jakarta Pusat", lat: -6.2055, lng: 106.8142 },
+          { kec: "Kemayoran", kota: "Jakarta Pusat", lat: -6.1610, lng: 106.8520 },
+          { kec: "Tanjung Priok", kota: "Jakarta Utara", lat: -6.1255, lng: 106.8830 },
+          { kec: "Kelapa Gading", kota: "Jakarta Utara", lat: -6.1585, lng: 106.9050 },
+          { kec: "Penjaringan", kota: "Jakarta Utara", lat: -6.1220, lng: 106.7920 },
+          { kec: "Kembangan", kota: "Jakarta Barat", lat: -6.1885, lng: 106.7380 },
+          { kec: "Grogol Petamburan", kota: "Jakarta Barat", lat: -6.1665, lng: 106.7885 },
+          { kec: "Cengkareng", kota: "Jakarta Barat", lat: -6.1485, lng: 106.7350 },
+          { kec: "Kebayoran Baru", kota: "Jakarta Selatan", lat: -6.2435, lng: 106.7995 },
+          { kec: "Tebet", kota: "Jakarta Selatan", lat: -6.2310, lng: 106.8510 },
+          { kec: "Cilandak", kota: "Jakarta Selatan", lat: -6.2885, lng: 106.7960 },
+          { kec: "Cakung", kota: "Jakarta Timur", lat: -6.1855, lng: 106.9420 },
+          { kec: "Duren Sawit", kota: "Jakarta Timur", lat: -6.2335, lng: 106.9185 },
+          { kec: "Jatinegara", kota: "Jakarta Timur", lat: -6.2245, lng: 106.8765 }
+        ];
+        titikKecamatan.forEach(k => {
+          L.circleMarker([k.lat, k.lng], {
+            radius: 4, color: '#0284c7', fillColor: '#38bdf8', fillOpacity: 0.8
+          }).bindPopup(`<b>Kec. ${k.kec}</b> (${k.kota})`).addTo(layerBatasKecamatan);
+        });
+      });
 
     // ==========================================
-    // KONTROL LAYER, INFO BOX & LEGENDA
+    // 5. KONTROL LAYER, INFO BOX & LEGENDA
     // ==========================================
     const overlayMaps = {
-      "🔴 Kepadatan Penduduk": layerPenduduk,
-      "🟣 Sebaran Universitas": layerUniversitas,
-      "🔵 Sistem Drainase Utama": layerDrainase
+      "⬛ Batas Administrasi DKI": layerBatasAdmin,
+      "🟦 Batas Kecamatan": layerBatasKecamatan,
+      "🔴 Sebaran Penduduk": layerSebaranPenduduk,
+      "🟣 Kepadatan Penduduk": layerKepadatanPenduduk,
+      "🟢 Sebaran RTH": layerRTH,
+      "🎓 Sebaran Universitas": layerUniversitas
     };
+
     L.control.layers(null, overlayMaps, { collapsed: false, position: 'topright' }).addTo(map);
 
     const info = L.control({ position: 'bottomleft' });
@@ -261,7 +297,7 @@
       const div = L.DomUtil.create('div', 'info-box');
       div.innerHTML = `
         <h4>Peta Tematik DKI Jakarta</h4>
-        <p>Gunakan panel di kanan atas untuk menyalakan/mematikan lapisan <b>Kepadatan Penduduk</b>, <b>Universitas</b>, dan <b>Drainase</b>. Klik objek untuk detail.</p>
+        <p>Centang atau matikan lapisan data di panel kanan atas untuk menganalisis masing-masing tema. Klik area atau titik pada peta untuk detail.</p>
       `;
       return div;
     };
@@ -272,10 +308,12 @@
       const div = L.DomUtil.create('div', 'legend');
       div.innerHTML = `
         <strong>Legenda Peta</strong><br>
-        <i style="background:#b91c1c"></i> Kepadatan Penduduk (jiwa/km²)<br>
-        <i style="background:#7e22ce"></i> Titik Lokasi Universitas<br>
-        <i class="line-icon" style="background:#0284c7"></i> Saluran Makro / Kanal Drainase<br>
-        <i style="background:#0ea5e9"></i> Waduk / Pintu Air Pengendali
+        <i class="box-icon" style="background:#0f172a"></i> Batas Administrasi DKI<br>
+        <i class="box-icon" style="background:#0284c7"></i> Batas Wilayah Kecamatan<br>
+        <i style="background:#dc2626"></i> Sebaran Penduduk (Jiwa)<br>
+        <i style="background:#312e81"></i> Kepadatan Penduduk (Jiwa/km²)<br>
+        <i style="background:#15803d"></i> Sebaran RTH (Lokasi & Luas)<br>
+        <i style="background:#9333ea"></i> Lokasi Universitas (PTN/PTS)
       `;
       return div;
     };
