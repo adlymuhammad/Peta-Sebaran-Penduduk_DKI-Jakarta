@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Peta Sebaran Penduduk & RTH DKI Jakarta</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body { margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    #map { width: 100%; height: 100vh; }
+    .info-box {
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
+      max-width: 260px;
+    }
+    .info-box h4 { margin: 0 0 6px; color: #2c3e50; font-size: 15px; }
+    .info-box p { margin: 0; font-size: 12px; color: #555; }
+    .legend {
+      line-height: 18px;
+      color: #333;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 10px 14px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      font-size: 12px;
+    }
+    .legend i {
+      width: 12px; height: 12px; float: left;
+      margin-right: 8px; margin-top: 3px; border-radius: 50%;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([-6.2088, 106.8456], 11);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors | Data Estimasi BPS & Dinas Pertamanan DKI Jakarta'
+    }).addTo(map);
+
+    // Grup Layer untuk memisahkan Penduduk dan RTH
+    const layerPenduduk = L.layerGroup().addTo(map);
+    const layerRTH = L.layerGroup().addTo(map);
+
+    // 1. DATA PENDUDUK
+    const dataWilayah = [
+      { nama: "Jakarta Timur", lat: -6.2250, lng: 106.9004, penduduk: 3079618, luas: "188,03 km²", kepadatan: "16.378 jiwa/km²" },
+      { nama: "Jakarta Barat", lat: -6.1674, lng: 106.7637, penduduk: 2470054, luas: "129,54 km²", kepadatan: "19.068 jiwa/km²" },
+      { nama: "Jakarta Selatan", lat: -6.2615, lng: 106.8106, penduduk: 2244623, luas: "141,27 km²", kepadatan: "15.889 jiwa/km²" },
+      { nama: "Jakarta Utara", lat: -6.1384, lng: 106.8639, penduduk: 1808985, luas: "146,66 km²", kepadatan: "12.335 jiwa/km²" },
+      { nama: "Jakarta Pusat", lat: -6.1805, lng: 106.8284, penduduk: 1057270, luas: "48,13 km²", kepadatan: "21.967 jiwa/km²" },
+      { nama: "Kepulauan Seribu", lat: -5.7985, lng: 106.5071, penduduk: 28523, luas: "8,70 km²", kepadatan: "3.279 jiwa/km²" }
+    ];
+
+    function getColorPenduduk(j) {
+      return j > 3000000 ? '#800026' : j > 2400000 ? '#BD0026' : j > 2000000 ? '#E31A1C' :
+             j > 1500000 ? '#FC4E2A' : j > 1000000 ? '#FD8D3C' : '#FEB24C';
+    }
+
+    dataWilayah.forEach(w => {
+      L.circle([w.lat, w.lng], {
+        color: getColorPenduduk(w.penduduk),
+        fillColor: getColorPenduduk(w.penduduk),
+        fillOpacity: 0.55,
+        weight: 2,
+        radius: Math.sqrt(w.penduduk) * 2.2
+      }).bindPopup(`
+        <strong>${w.nama} (Penduduk)</strong><br>
+        <b>Jumlah:</b> ${w.penduduk.toLocaleString('id-ID')} jiwa<br>
+        <b>Luas:</b> ${w.luas}<br>
+        <b>Kepadatan:</b> ${w.kepadatan}
+      `).addTo(layerPenduduk);
+    });
+
+    // 2. DATA RTH (Digeser sedikit koordinatnya agar tidak tertutup total oleh lingkaran penduduk)
+    const dataRTH = [
+      { nama: "Jakarta Timur", lat: -6.2380, lng: 106.9150, jumlahLokasi: 865, luasRTH: "1.142,50 Ha", persentase: "6,08%" },
+      { nama: "Jakarta Selatan", lat: -6.2750, lng: 106.8250, jumlahLokasi: 812, luasRTH: "895,30 Ha", persentase: "6,34%" },
+      { nama: "Jakarta Pusat", lat: -6.1900, lng: 106.8400, jumlahLokasi: 540, luasRTH: "420,15 Ha", persentase: "8,73%" },
+      { nama: "Jakarta Barat", lat: -6.1800, lng: 106.7750, jumlahLokasi: 518, luasRTH: "385,40 Ha", persentase: "2,97%" },
+      { nama: "Jakarta Utara", lat: -6.1480, lng: 106.8780, jumlahLokasi: 410, luasRTH: "490,80 Ha", persentase: "3,35%" },
+      { nama: "Kepulauan Seribu", lat: -5.8100, lng: 106.5200, jumlahLokasi: 42, luasRTH: "65,20 Ha", persentase: "7,49%" }
+    ];
+
+    function getColorRTH(j) {
+      return j > 800 ? '#00441b' : j > 600 ? '#006d2c' : j > 500 ? '#238b45' :
+             j > 400 ? '#41ab5d' : j > 100 ? '#74c476' : '#a1d99b';
+    }
+
+    dataRTH.forEach(w => {
+      L.circle([w.lat, w.lng], {
+        color: getColorRTH(w.jumlahLokasi),
+        fillColor: getColorRTH(w.jumlahLokasi),
+        fillOpacity: 0.75,
+        weight: 2,
+        radius: Math.sqrt(w.jumlahLokasi) * 110
+      }).bindPopup(`
+        <strong style="color:#1b5e20;">${w.nama} (RTH)</strong><br>
+        <b>Jumlah RTH:</b> ${w.jumlahLokasi.toLocaleString('id-ID')} lokasi<br>
+        <b>Luas RTH:</b> ${w.luasRTH}<br>
+        <b>Rasio Wilayah:</b> ${w.persentase}
+      `).addTo(layerRTH);
+    });
+
+    // Kontrol Layer (Switch On/Off di kanan atas)
+    const overlayMaps = {
+      "🔴 Sebaran Penduduk": layerPenduduk,
+      "🟢 Sebaran RTH": layerRTH
+    };
+    L.control.layers(null, overlayMaps, { collapsed: false, position: 'topright' }).addTo(map);
+
+    // Info Box di Kiri Bawah
+    const info = L.control({ position: 'bottomleft' });
+    info.onAdd = function () {
+      const div = L.DomUtil.create('div', 'info-box');
+      div.innerHTML = `
+        <h4>Penduduk & RTH DKI Jakarta</h4>
+        <p>Gunakan kotak centang di kanan atas untuk menampilkan/menyembunyikan data.</p>
+      `;
+      return div;
+    };
+    info.addTo(map);
+
+    // Legenda Gabungan di Kanan Bawah
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function () {
+      const div = L.DomUtil.create('div', 'legend');
+      div.innerHTML = `
+        <strong>Keterangan Layer</strong><br>
+        <i style="background:#BD0026"></i> Jumlah Penduduk (Merah/Oranye)<br>
+        <i style="background:#238b45"></i> Jumlah Titik RTH (Hijau)
+      `;
+      return div;
+    };
+    legend.addTo(map);
+  </script>
+</body>
+</html>
