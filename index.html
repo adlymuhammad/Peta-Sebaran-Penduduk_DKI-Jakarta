@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Peta Sebaran Penduduk DKI Jakarta</title>
+  
+  <!-- CSS Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    #map {
+      width: 100%;
+      height: 100vh;
+    }
+    .info-box {
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
+      max-width: 260px;
+    }
+    .info-box h4 {
+      margin: 0 0 6px;
+      color: #2c3e50;
+      font-size: 16px;
+    }
+    .info-box p {
+      margin: 0;
+      font-size: 13px;
+      color: #555;
+    }
+    .legend {
+      line-height: 20px;
+      color: #333;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 10px 14px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      font-size: 12px;
+    }
+    .legend i {
+      width: 14px;
+      height: 14px;
+      float: left;
+      margin-right: 8px;
+      margin-top: 3px;
+      border-radius: 50%;
+      opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+
+  <!-- JS Leaflet -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <script>
+    // Inisialisasi peta berpusat di DKI Jakarta
+    const map = L.map('map').setView([-6.2088, 106.8456], 11);
+
+    // Tambahkan layer peta dasar (OpenStreetMap)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors | Data Estimasi BPS DKI Jakarta'
+    }).addTo(map);
+
+    // Data Sebaran Penduduk per Wilayah Administrasi DKI Jakarta
+    const dataWilayah = [
+      {
+        nama: "Jakarta Timur",
+        lat: -6.2250,
+        lng: 106.9004,
+        penduduk: 3079618,
+        luas: "188,03 km²",
+        kepadatan: "16.378 jiwa/km²"
+      },
+      {
+        nama: "Jakarta Barat",
+        lat: -6.1674,
+        lng: 106.7637,
+        penduduk: 2470054,
+        luas: "129,54 km²",
+        kepadatan: "19.068 jiwa/km²"
+      },
+      {
+        nama: "Jakarta Selatan",
+        lat: -6.2615,
+        lng: 106.8106,
+        penduduk: 2244623,
+        luas: "141,27 km²",
+        kepadatan: "15.889 jiwa/km²"
+      },
+      {
+        nama: "Jakarta Utara",
+        lat: -6.1384,
+        lng: 106.8639,
+        penduduk: 1808985,
+        luas: "146,66 km²",
+        kepadatan: "12.335 jiwa/km²"
+      },
+      {
+        nama: "Jakarta Pusat",
+        lat: -6.1805,
+        lng: 106.8284,
+        penduduk: 1057270,
+        luas: "48,13 km²",
+        kepadatan: "21.967 jiwa/km²"
+      },
+      {
+        nama: "Kepulauan Seribu",
+        lat: -5.7985,
+        lng: 106.5071,
+        penduduk: 28523,
+        luas: "8,70 km²",
+        kepadatan: "3.279 jiwa/km²"
+      }
+    ];
+
+    // Fungsi penentu warna berdasarkan jumlah penduduk
+    function getColor(jumlah) {
+      return jumlah > 3000000 ? '#800026' :
+             jumlah > 2400000 ? '#BD0026' :
+             jumlah > 2000000 ? '#E31A1C' :
+             jumlah > 1500000 ? '#FC4E2A' :
+             jumlah > 1000000 ? '#FD8D3C' :
+                                '#FEB24C';
+    }
+
+    // Fungsi penentu ukuran lingkaran
+    function getRadius(jumlah) {
+      return Math.sqrt(jumlah) * 2.2;
+    }
+
+    // Render titik lingkaran (CircleMarker) ke peta
+    dataWilayah.forEach(wilayah => {
+      const circle = L.circle([wilayah.lat, wilayah.lng], {
+        color: getColor(wilayah.penduduk),
+        fillColor: getColor(wilayah.penduduk),
+        fillOpacity: 0.65,
+        weight: 2,
+        radius: getRadius(wilayah.penduduk)
+      }).addTo(map);
+
+      // Konten Popup saat diklik
+      const popupContent = `
+        <div style="font-size: 13px; line-height: 1.5;">
+          <strong style="font-size: 15px; color: #2c3e50;">${wilayah.nama}</strong><br>
+          <hr style="margin: 5px 0; border: 0; border-top: 1px solid #eee;">
+          <b>Jumlah Penduduk:</b> ${wilayah.penduduk.toLocaleString('id-ID')} jiwa<br>
+          <b>Luas Wilayah:</b> ${wilayah.luas}<br>
+          <b>Kepadatan:</b> ${wilayah.kepadatan}
+        </div>
+      `;
+
+      circle.bindPopup(popupContent);
+    });
+
+    // Kotak Judul di Kanan Atas
+    const info = L.control({ position: 'topright' });
+    info.onAdd = function () {
+      const div = L.DomUtil.create('div', 'info-box');
+      div.innerHTML = `
+        <h4>Sebaran Penduduk DKI Jakarta</h4>
+        <p>Klik pada lingkaran wilayah untuk melihat detail jumlah dan kepadatan penduduk.</p>
+      `;
+      return div;
+    };
+    info.addTo(map);
+
+    // Legenda di Kanan Bawah
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function () {
+      const div = L.DomUtil.create('div', 'legend');
+      const grades = [0, 1000000, 1500000, 2000000, 2400000, 3000000];
+      div.innerHTML = '<strong>Jumlah Penduduk</strong><br>';
+
+      for (let i = 0; i < grades.length; i++) {
+        div.innerHTML +=
+          '<i style="background:' + getColor(grades[i] + 1) + '"></i> ' +
+          grades[i].toLocaleString('id-ID') +
+          (grades[i + 1] ? ' &ndash; ' + grades[i + 1].toLocaleString('id-ID') + '<br>' : '+');
+      }
+      return div;
+    };
+    legend.addTo(map);
+  </script>
+
+</body>
+</html>
